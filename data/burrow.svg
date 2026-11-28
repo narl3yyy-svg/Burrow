@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#2f80ed"/>
+      <stop offset="1" stop-color="#1b4f9c"/>
+    </linearGradient>
+    <linearGradient id="hole" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0b1f3f"/>
+      <stop offset="1" stop-color="#132f5c"/>
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="26" fill="url(#bg)"/>
+  <!-- ground line -->
+  <path d="M22 92 H106" stroke="#ffffff" stroke-opacity="0.35" stroke-width="4" stroke-linecap="round"/>
+  <!-- tunnel arch -->
+  <path d="M32 92 V66 a32 32 0 0 1 64 0 V92 Z" fill="#ffffff"/>
+  <path d="M44 92 V68 a20 20 0 0 1 40 0 V92 Z" fill="url(#hole)"/>
+  <!-- light at the end of the tunnel -->
+  <circle cx="64" cy="76" r="6" fill="#5be3a1"/>
+</svg>
