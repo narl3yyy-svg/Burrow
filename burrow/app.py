@@ -16,6 +16,7 @@ from PyQt6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
 from . import __version__
 from .controller import ACTIVE, ACTIVATING, DEACTIVATING, Controller
+from .minimize import MinimizeToTray
 
 HERE = Path(__file__).resolve().parent
 APP_ID = "io.github.narl3yyy_svg.Burrow"
@@ -187,7 +188,7 @@ def main(argv: list[str] | None = None) -> int:
         if toggle and window.isVisible() and window.isActive():
             window.hide()
             return
-        window.show()
+        window.showNormal()
         window.raise_()
         window.requestActivate()
 
@@ -200,6 +201,7 @@ def main(argv: list[str] | None = None) -> int:
     server.newConnection.connect(on_connection)
 
     tray = Tray(controller, icon, show_window) if tray_ok else None
+    minimizer = MinimizeToTray(APP_ID, window.hide) if tray_ok else None
     if not (args.minimized and tray_ok):
         show_window()
     if not tray_ok:
@@ -213,8 +215,10 @@ def main(argv: list[str] | None = None) -> int:
     heartbeat.start()
 
     app.aboutToQuit.connect(controller.shutdown)
+    if minimizer is not None:
+        app.aboutToQuit.connect(minimizer.stop)
     controller.start()
     code = app.exec()
     server.close()
-    del tray, engine
+    del tray, minimizer, engine
     return code

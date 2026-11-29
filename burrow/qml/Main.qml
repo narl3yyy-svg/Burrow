@@ -32,6 +32,13 @@ Kirigami.ApplicationWindow {
         }
     }
 
+    // Minimize goes to the tray only, not the taskbar. This covers X11; on
+    // Wayland KWin reports the minimize instead (burrow/minimize.py).
+    onVisibilityChanged: (visibility) => {
+        if (visibility === Window.Minimized && App.trayAvailable)
+            Qt.callLater(root.hide)
+    }
+
     Connections {
         target: Burrow
         function onStatusChanged() { root.statusRevision++ }

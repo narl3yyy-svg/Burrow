@@ -42,7 +42,8 @@ and dark mode. There are no password prompts and no background daemon of its own
 - **Live status:** connection time, data received and sent with current rates, and when
   data last arrived. You get a warning if the peer never answers.
 - **System tray.** Connect and disconnect from the tray menu, and see at a glance
-  whether you're connected. Closing the window keeps Burrow in the tray.
+  whether you're connected. Closing or minimizing the window keeps Burrow in the tray only,
+  without a taskbar entry.
 - **Starts with your session** (optional) and can reconnect your last tunnel at login.
 - **Private by default.** Configs are stored with `0600` permissions in a `0700` folder
   and written atomically, so a crash never leaves half a key on disk.
@@ -199,9 +200,11 @@ burrow/
   controller.py   QML bridge; NetworkManager work runs on one worker thread
   config.py       WireGuard .conf parser and validator
   keys.py         Curve25519 key generation (RFC 7748)
+  minimize.py     minimize to the tray (KWin script hook on Wayland)
   nm.py           NetworkManager backend (nmcli)
   store.py        tunnel files on disk
   qml/            Kirigami interface
+  kwin/           KWin script loaded while Burrow runs
 tests/            unit tests for every module
 ```
 
