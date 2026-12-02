@@ -95,6 +95,27 @@ every time you log in**. No root access is needed for Burrow itself.
 
 Run `./install.sh` again after a `git pull` to update.
 
+### Checking a release download
+
+Each [GitHub release](https://github.com/narl3yyy-svg/Burrow/releases) has a `SHA256SUMS`
+file signed with Burrow's release key (`SHA256SUMS.minisig`). Put the files you downloaded
+and both of those in one folder, then from a copy of this repository run:
+
+```bash
+tools/verify-release.sh ~/Downloads/burrow-release
+```
+
+It checks the signature with `minisign` if it's installed, otherwise with OpenSSL 3, then
+checks each file against `SHA256SUMS`. With minisign alone:
+
+```bash
+minisign -Vm SHA256SUMS -P RWRhOMD0EYkFiUolG6Q/nBIYK7zm9h3aNEReWok4acV1fBTFu+LPDyyn
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+The public key is also in [`burrow-release.pub`](burrow-release.pub). See
+[docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) for how releases are signed.
+
 ### Dependencies
 
 All of them come from the Kubuntu archive, and the scripts install any that are missing:
@@ -206,6 +227,8 @@ burrow/
   qml/            Kirigami interface
   kwin/           KWin script loaded while Burrow runs
 tests/            unit tests for every module
+scripts/release_sign.py   signs a release's SHA256SUMS (minisign format)
+tools/verify-release.sh   checks a downloaded release against Burrow's key
 ```
 
 ## License
