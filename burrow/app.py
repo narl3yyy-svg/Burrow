@@ -3,12 +3,25 @@
 from __future__ import annotations
 
 import argparse
+import ctypes
+import ctypes.util
+import gc
 import os
 import signal
+import socket
 import sys
+import traceback
 from pathlib import Path
 
-from PyQt6.QtCore import QObject, Qt, QTimer, QUrl, pyqtProperty, pyqtSlot
+from PyQt6.QtCore import (
+    QObject,
+    QSocketNotifier,
+    Qt,
+    QTimer,
+    QUrl,
+    pyqtProperty,
+    pyqtSlot,
+)
 from PyQt6.QtGui import QAction, QColor, QIcon, QPainter, QPixmap
 from PyQt6.QtNetwork import QLocalServer, QLocalSocket
 from PyQt6.QtQml import QQmlApplicationEngine
@@ -130,6 +143,117 @@ def _badged(icon: QIcon, color: QColor) -> QIcon:
     return out
 
 
+def _release_free_memory() -> None:
+    """Hand memory freed by Python and Qt back to the system (glibc keeps it otherwise)."""
+    gc.collect()
+    try:
+        libc = ctypes.CDLL(ctypes.util.find_library("c") or "libc.so.6")
+        libc.malloc_trim(0)
+    except (OSError, AttributeError):
+        pass
+
+
+class WindowHost(QObject):
+    """Owns the QML window, which is only created the first time it is shown.
+
+    Burrow usually starts hidden in the tray at login, and the interface (Qt
+    Quick, Kirigami and the graphics stack) is most of its memory, so a session
+    that never opens the window never pays for it. Once created, the window is
+    kept: tearing a Qt Quick window down and creating it again leaks memory in
+    Qt and the graphics driver, while hiding and showing it does not.
+    """
+
+    TRIM_AFTER_HIDE_MS = 15000
+
+    def __init__(self, controller: Controller, bridge: AppBridge, parent=None):
+        super().__init__(parent)
+        self._controller = controller
+        self._bridge = bridge
+        self._engine: QQmlApplicationEngine | None = None
+        self._window = None
+        self._trim_timer = QTimer(self, singleShot=True, interval=self.TRIM_AFTER_HIDE_MS)
+        self._trim_timer.timeout.connect(_release_free_memory)
+
+    @property
+    def loaded(self) -> bool:
+        return self._window is not None
+
+    def load(self) -> bool:
+        if self._window is not None:
+            return True
+        engine = QQmlApplicationEngine()  # no parent: dispose() destroys it at a known time
+        engine.rootContext().setContextProperty("Burrow", self._controller)
+        engine.rootContext().setContextProperty("App", self._bridge)
+        engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
+        if not engine.rootObjects():
+            print("burrow: failed to load the interface (is Kirigami 6 installed?)", file=sys.stderr)
+            engine.deleteLater()
+            return False
+        self._engine = engine
+        self._window = engine.rootObjects()[0]
+        self._window.visibleChanged.connect(self._on_visible)
+        return True
+
+    def show(self, toggle: bool = False) -> None:
+        w = self._window
+        if toggle and w is not None and w.isVisible() and w.isActive():
+            w.hide()
+            return
+        if not self.load():
+            return
+        w = self._window
+        w.showNormal()
+        w.raise_()
+        w.requestActivate()
+
+    def hide(self) -> None:
+        if self._window is not None:
+            self._window.hide()
+
+    def dispose(self) -> None:
+        """Destroy the interface while the objects it shows are still alive."""
+        self._trim_timer.stop()
+        self._window = None
+        self._engine = None  # the last reference: the engine and its window go now
+
+    def _on_visible(self, visible: bool) -> None:
+        self._controller.setViewActive(visible)
+        if visible:
+            self._trim_timer.stop()
+        else:
+            self._trim_timer.start()  # give back what the open window no longer needs
+
+
+def _excepthook(kind, value, tb) -> None:
+    """Report an error in a callback instead of aborting (PyQt's default)."""
+    traceback.print_exception(kind, value, tb, file=sys.stderr)
+
+
+def _handle_unix_signals(app: QApplication):
+    """Quit cleanly on Ctrl+C / SIGTERM without waking up on a timer.
+
+    Python only runs signal handlers when it gets control back, so the
+    signal writes to a socket that Qt's event loop watches.
+    """
+    rsock, wsock = socket.socketpair()
+    rsock.setblocking(False)
+    wsock.setblocking(False)
+    signal.set_wakeup_fd(wsock.fileno())
+    notifier = QSocketNotifier(rsock.fileno(), QSocketNotifier.Type.Read, app)
+
+    def drain():
+        try:
+            while rsock.recv(64):
+                pass
+        except OSError:
+            pass
+
+    notifier.activated.connect(drain)
+    signal.signal(signal.SIGINT, lambda *_: app.quit())
+    signal.signal(signal.SIGTERM, lambda *_: app.quit())
+    return rsock, wsock, notifier
+
+
 def _server_name() -> str:
     return f"burrow-{os.getuid()}"
 
@@ -161,6 +285,7 @@ def main(argv: list[str] | None = None) -> int:
     QApplication.setDesktopFileName(APP_ID)
     app = QApplication([sys.argv[0], *qt_args])
     app.setQuitOnLastWindowClosed(False)
+    sys.excepthook = _excepthook
 
     if _signal_running_instance():
         return 0
@@ -174,51 +299,33 @@ def main(argv: list[str] | None = None) -> int:
     controller = Controller()
     tray_ok = QSystemTrayIcon.isSystemTrayAvailable()
     bridge = AppBridge(tray_ok)
-
-    engine = QQmlApplicationEngine()
-    engine.rootContext().setContextProperty("Burrow", controller)
-    engine.rootContext().setContextProperty("App", bridge)
-    engine.load(QUrl.fromLocalFile(str(HERE / "qml" / "Main.qml")))
-    if not engine.rootObjects():
-        print("burrow: failed to load the interface (is Kirigami 6 installed?)", file=sys.stderr)
-        return 1
-    window = engine.rootObjects()[0]
-
-    def show_window(toggle: bool = False):
-        if toggle and window.isVisible() and window.isActive():
-            window.hide()
-            return
-        window.showNormal()
-        window.raise_()
-        window.requestActivate()
+    host = WindowHost(controller, bridge)
 
     def on_connection():
         sock = server.nextPendingConnection()
         if sock is not None:
-            sock.readyRead.connect(lambda: (sock.readAll(), show_window()))
+            sock.readyRead.connect(lambda: (sock.readAll(), host.show()))
             sock.disconnected.connect(sock.deleteLater)
 
     server.newConnection.connect(on_connection)
 
-    tray = Tray(controller, icon, show_window) if tray_ok else None
-    minimizer = MinimizeToTray(APP_ID, window.hide) if tray_ok else None
+    tray = Tray(controller, icon, host.show) if tray_ok else None
+    minimizer = MinimizeToTray(APP_ID, host.hide) if tray_ok else None
     if not (args.minimized and tray_ok):
-        show_window()
+        if not host.load():
+            return 1
+        host.show()
     if not tray_ok:
         app.setQuitOnLastWindowClosed(True)
 
-    # Ctrl+C in a terminal quits cleanly.
-    signal.signal(signal.SIGINT, lambda *_: app.quit())
-    signal.signal(signal.SIGTERM, lambda *_: app.quit())
-    heartbeat = QTimer(interval=500)
-    heartbeat.timeout.connect(lambda: None)  # lets Python handle signals
-    heartbeat.start()
+    signals = _handle_unix_signals(app)
 
     app.aboutToQuit.connect(controller.shutdown)
     if minimizer is not None:
         app.aboutToQuit.connect(minimizer.stop)
     controller.start()
     code = app.exec()
+    host.dispose()
     server.close()
-    del tray, minimizer, engine
+    del tray, minimizer, host, signals
     return code

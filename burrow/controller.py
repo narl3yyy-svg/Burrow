@@ -36,6 +36,13 @@ from .store import StoreError, TunnelStore, config_dir
 INACTIVE, ACTIVATING, ACTIVE, DEACTIVATING = "inactive", "activating", "active", "deactivating"
 NO_REPLY_AFTER = 12.0  # seconds without a single received byte before we warn
 
+STATS_SHOWN_MS = 1000     # transfer stats while the window is open
+STATS_HIDDEN_MS = 10000   # only keeps "last data received" roughly current
+POLL_MONITORED_MS = 60000  # safety-net status check while `nmcli monitor` runs
+POLL_UNMONITORED_MS = 5000  # ...and while it isn't
+MONITOR_RETRY_MS = (2000, 60000)  # restart `nmcli monitor` with backoff
+MONITOR_STABLE_AFTER = 30.0  # seconds up before the backoff starts over
+
 
 def _local_path(value) -> Path:
     """Accept a QUrl, a file:// URL string or a plain path."""
@@ -119,17 +126,22 @@ class Controller(QObject):
         self._last_rx: dict[str, float] = {}
         self._refresh_queued = False
         self._closing = False
+        self._view_active = False  # is the window showing? (no stats work otherwise)
         self._settings_path = config_dir() / "settings.json"
         self._settings = self._load_settings()
         self._done.connect(lambda fn: fn())
 
-        self._stats_timer = QTimer(self, interval=1000)
+        self._stats_timer = QTimer(self, interval=STATS_HIDDEN_MS)
         self._stats_timer.timeout.connect(self._update_stats)
-        self._poll_timer = QTimer(self, interval=5000)  # safety net besides `nmcli monitor`
+        self._poll_timer = QTimer(self, interval=POLL_UNMONITORED_MS)  # safety net besides `nmcli monitor`
         self._poll_timer.timeout.connect(self.refresh)
         self._debounce = QTimer(self, singleShot=True, interval=250)
         self._debounce.timeout.connect(self.refresh)
         self._monitor: QProcess | None = None
+        self._monitor_retry = QTimer(self, singleShot=True)
+        self._monitor_retry.timeout.connect(self._start_monitor)
+        self._monitor_backoff = MONITOR_RETRY_MS[0]
+        self._monitor_since = 0.0
 
         self.reload()
 
@@ -142,11 +154,44 @@ class Controller(QObject):
             return
         self._submit(self._nm.remove_stale_profiles, lambda _: self._after_startup())
         self._poll_timer.start()
-        self._monitor = QProcess(self)
-        self._monitor.setProgram(nm.NMCLI)
-        self._monitor.setArguments(["monitor"])
-        self._monitor.readyReadStandardOutput.connect(self._on_monitor)
-        self._monitor.start()
+        self._start_monitor()
+
+    def _start_monitor(self) -> None:
+        """Follow NetworkManager's changes; restarted if it exits (e.g. NetworkManager restarts)."""
+        if self._closing:
+            return
+        if self._monitor is not None:
+            self._monitor.deleteLater()
+        proc = QProcess(self)
+        proc.setProgram(nm.NMCLI)
+        proc.setArguments(["monitor"])
+        proc.setStandardErrorFile(QProcess.nullDevice())
+        proc.readyReadStandardOutput.connect(self._on_monitor)
+        proc.started.connect(self._on_monitor_started)
+        proc.finished.connect(self._on_monitor_lost)
+        proc.errorOccurred.connect(self._on_monitor_error)
+        self._monitor = proc
+        proc.start()
+
+    def _on_monitor_started(self) -> None:
+        self._monitor_since = time.monotonic()
+        self._poll_timer.setInterval(POLL_MONITORED_MS)
+        self.refresh()  # catch anything missed while it wasn't running
+
+    def _on_monitor_error(self, error) -> None:
+        if error == QProcess.ProcessError.FailedToStart:
+            self._on_monitor_lost()
+
+    def _on_monitor_lost(self, *_args) -> None:
+        if self._closing or self._monitor_retry.isActive():
+            return
+        self._poll_timer.setInterval(POLL_UNMONITORED_MS)
+        if self._monitor_since and time.monotonic() - self._monitor_since >= MONITOR_STABLE_AFTER:
+            self._monitor_backoff = MONITOR_RETRY_MS[0]  # it had been fine: retry soon
+        self._monitor_since = 0.0
+        self._monitor_retry.start(self._monitor_backoff)
+        self._monitor_backoff = min(self._monitor_backoff * 2, MONITOR_RETRY_MS[1])
+        self.refresh()
 
     def _after_startup(self) -> None:
         self.refresh()
@@ -165,14 +210,31 @@ class Controller(QObject):
         self._closing = True
         self._stats_timer.stop()
         self._poll_timer.stop()
+        self._monitor_retry.stop()
         if self._monitor is not None:
-            self._monitor.kill()
-            self._monitor.waitForFinished(500)
+            monitor, self._monitor = self._monitor, None
+            monitor.finished.disconnect(self._on_monitor_lost)
+            monitor.kill()
+            monitor.waitForFinished(500)
         self._pool.shutdown(wait=False, cancel_futures=True)
 
     def _on_monitor(self) -> None:
-        self._monitor.readAllStandardOutput()
-        self._debounce.start()
+        proc = self.sender()
+        if isinstance(proc, QProcess):
+            proc.readAllStandardOutput()  # only the fact that something changed matters
+        if not self._closing:
+            self._debounce.start()
+
+    def setViewActive(self, active: bool) -> None:
+        """The window was shown or hidden: live stats only while it can be seen."""
+        active = bool(active)
+        if active == self._view_active:
+            return
+        self._view_active = active
+        self._stats_timer.setInterval(STATS_SHOWN_MS if active else STATS_HIDDEN_MS)
+        if active:
+            self._update_stats()
+            self.statsChanged.emit()  # what was gathered while hidden
 
     # ------------------------------------------------------------ worker plumbing
     def _submit(self, job: Callable, done: Callable | None = None,
@@ -275,7 +337,8 @@ class Controller(QObject):
             }
         if stats != self._stats:
             self._stats = stats
-            self.statsChanged.emit()
+            if self._view_active:  # nobody looks at them otherwise
+                self.statsChanged.emit()
 
     # ------------------------------------------------------------ properties
     @pyqtProperty(QObject, constant=True)

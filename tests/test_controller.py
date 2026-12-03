@@ -112,6 +112,44 @@ class ControllerTests(unittest.TestCase):
         self.wait(lambda: self.c.status("b") == "inactive")
         self.wait(lambda: self.c.stats == {})
 
+    def test_stats_are_only_signalled_while_the_window_is_shown(self):
+        emitted = []
+        self.c.statsChanged.connect(lambda: emitted.append(1))
+        self.c.saveTunnel("", "a", conf())
+        self.c.activate("a")
+        self.wait(lambda: "a" in self.c.stats)  # still gathered while hidden...
+        self.assertEqual(emitted, [])  # ...but nothing in the interface is woken up
+        self.assertEqual(self.c._stats_timer.interval(), 10000)
+        self.c.setViewActive(True)
+        self.assertTrue(emitted)
+        self.assertEqual(self.c._stats_timer.interval(), 1000)
+        self.c.setViewActive(False)
+        self.assertEqual(self.c._stats_timer.interval(), 10000)
+
+    def test_monitor_is_restarted_when_it_exits(self):
+        bindir = Path(self.tmp.name) / "bin"
+        bindir.mkdir()
+        exits = bindir / "exits"
+        exits.write_text("#!/bin/sh\nexit 0\n")
+        stays = bindir / "stays"
+        stays.write_text("#!/bin/sh\nexec sleep 30\n")
+        for f in (exits, stays):
+            f.chmod(0o755)
+        starts = []
+        real = Controller._on_monitor_started
+        mock.patch.object(Controller, "_on_monitor_started",
+                          lambda self: (starts.append(1), real(self))).start()
+        mock.patch.object(nm, "NMCLI", str(exits)).start()
+        self.c._monitor_backoff = 20
+        self.c._start_monitor()
+        self.wait(lambda: len(starts) >= 3)  # gave up and came back, more than once
+        self.wait(lambda: self.c._poll_timer.interval() == 5000)  # polls often while it's down
+        mock.patch.object(nm, "NMCLI", str(stays)).start()
+        self.assertGreater(self.c._monitor_backoff, 20)  # backs off while it keeps failing
+        self.wait(lambda: self.c._poll_timer.interval() == 60000, timeout=10)  # monitored again
+        self.c.shutdown()
+        self.assertFalse(self.c._monitor_retry.isActive())
+
     def test_failed_activation_is_reported(self):
         self.c.saveTunnel("", "a", conf())
         self.backend.fail_activate = True
