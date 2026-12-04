@@ -5,7 +5,8 @@ import android.os.SystemClock
 import android.util.Log
 import androidx.test.platform.app.InstrumentationRegistry
 import java.io.File
-import java.net.HttpURLConnection
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.net.URL
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -80,17 +81,23 @@ fun save(name: String, text: String, oldName: String? = null) {
     if (error != null) fail("Could not save $name: $error")
 }
 
-/** Body of a GET, or null when it fails (timeouts are short on purpose). */
+/**
+ * Body of a GET, or null when it fails (timeouts are short on purpose).
+ * A plain socket, not HttpURLConnection: that one keeps an OkHttp connection
+ * pool (and its thread) per network, which would hide or fake a thread leak.
+ */
 fun httpGet(url: String, timeoutMs: Int = 4000): String? = try {
-    val c = URL(url).openConnection() as HttpURLConnection
-    try {
-        c.connectTimeout = timeoutMs
-        c.readTimeout = timeoutMs
-        c.useCaches = false
-        c.setRequestProperty("Connection", "close")
-        if (c.responseCode in 200..299) c.inputStream.use { it.readBytes().toString(Charsets.UTF_8) } else null
-    } finally {
-        c.disconnect()
+    val u = URL(url)
+    val port = if (u.port > 0) u.port else 80
+    val path = (u.path.ifEmpty { "/" }) + (u.query?.let { "?$it" } ?: "")
+    Socket().use { sock ->
+        sock.connect(InetSocketAddress(u.host, port), timeoutMs)
+        sock.soTimeout = timeoutMs
+        sock.getOutputStream().write("GET $path HTTP/1.0\r\nHost: ${u.host}\r\nConnection: close\r\n\r\n".toByteArray())
+        val raw = sock.getInputStream().readBytes().toString(Charsets.ISO_8859_1)
+        val split = raw.indexOf("\r\n\r\n")
+        val status = raw.substringBefore("\r\n").split(' ').getOrNull(1)?.toIntOrNull()
+        if (split >= 0 && status != null && status in 200..299) raw.substring(split + 4) else null
     }
 } catch (e: Exception) {
     null
