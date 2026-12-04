@@ -34,8 +34,9 @@ sudo iptables -I FORWARD 1 -i wg0 -o "$out" -j ACCEPT
 sudo iptables -I FORWARD 1 -i "$out" -o wg0 -m conntrack --ctstate RELATED,ESTABLISHED -j ACCEPT
 
 nohup python3 probe_server.py 10.99.0.1 8080 > "$RUNNER_TEMP/probe-server.log" 2>&1 &
-for _ in $(seq 50); do curl -fsS http://10.99.0.1:8080/ok >/dev/null 2>&1 && break; sleep 0.2; done
-curl -fsS http://10.99.0.1:8080/ok; echo
+# Up, and refusing anything that doesn't come through the tunnel:
+for _ in $(seq 50); do [ "$(curl -s -o /dev/null -w '%{http_code}' http://10.99.0.1:8080/ok)" = 403 ] && break; sleep 0.2; done
+[ "$(curl -s -o /dev/null -w '%{http_code}' http://10.99.0.1:8080/ok)" = 403 ]
 
 echo "::add-mask::$(cat "$keys/client.key")"
 {

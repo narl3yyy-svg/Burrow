@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Tiny HTTP server for the Android tunnel tests, bound to the WireGuard
-address so it only answers through the tunnel.
+"""Tiny HTTP server for the Android tunnel tests. It only answers the app's
+tunnel address (10.99.0.2): the emulator's own NAT can reach the runner's
+addresses too, so an answer proves the request came through the tunnel.
 
   /ok          "burrow-ok"
   /ip          the client's address as the server sees it
@@ -12,10 +13,16 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 
+TUNNEL_CLIENT = "10.99.0.2"
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"
 
     def do_GET(self):
+        if self.client_address[0] != TUNNEL_CLIENT:
+            self.send_error(403, "not through the tunnel")
+            return
         url = urlparse(self.path)
         if url.path == "/ok":
             body = b"burrow-ok"
