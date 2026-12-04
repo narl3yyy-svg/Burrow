@@ -145,7 +145,7 @@ built and tested the same way before it's published.
   - editing and renaming a connected tunnel
   - a broken config
   - 60 on/off cycles that must not leak threads, file descriptors or memory
-- **Soak test:** a tunnel stays up for a long time (60+ minutes on demand) and is probed
+- **Soak test:** a tunnel stays up for a long time (90 minutes when a commit asks for `[long soak]`) and is probed
   every 5 seconds. Meanwhile the app goes to the background and comes back, the tunnel is
   switched off and on, and the phone goes into Doze. At least 99 % of probes must succeed,
   traffic must come back by itself after Doze, and memory, threads and file descriptors

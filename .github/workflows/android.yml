@@ -5,7 +5,8 @@ name: Android
 # tunnels through Android's VpnService, many on/off cycles, and a soak test
 # that keeps a tunnel up for a long time (with the app shown and hidden, the
 # tunnel switched off and on, and Doze) while memory, threads and file
-# descriptors must stay flat.
+# descriptors must stay flat. Put [long soak] in a commit message for a
+# 90-minute soak.
 #
 # With the release key secrets it also builds the signed release APK. A
 # release (release.yml on main) calls this workflow on this branch and
@@ -140,7 +141,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 170
     env:
-      SOAK_MINUTES: ${{ inputs.soak_minutes || '15' }}
+      # 15 minutes per push; a commit message with [long soak] runs 90 (with Doze three times).
+      SOAK_MINUTES: ${{ inputs.soak_minutes || (contains(github.event.head_commit.message, '[long soak]') && '90') || '15' }}
       APK_DIR: ${{ github.workspace }}/apks
       LOGS: ${{ github.workspace }}/emulator-logs
     steps:
