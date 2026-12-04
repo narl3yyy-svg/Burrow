@@ -1,251 +1,159 @@
 <div align="center">
 
-<img src="data/burrow.svg" alt="Burrow" width="128" height="128">
+<img src="data/burrow.svg" alt="Burrow" width="112" height="112">
 
-# Burrow
+# Burrow for Android
 
-**WireGuard tunnels for KDE Plasma: add a tunnel, click Activate, you're connected.**
+**WireGuard on your phone: add a tunnel, flip the switch, you're connected.**
 
+[![Download APK](https://img.shields.io/github/v/release/narl3yyy-svg/Burrow?label=Download%20APK&logo=android&logoColor=white&color=3ddc84)](https://github.com/narl3yyy-svg/Burrow/releases/latest)
+![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3ddc84?logo=android&logoColor=white)
+![Kotlin](https://img.shields.io/badge/Kotlin-Compose-7f52ff?logo=kotlin&logoColor=white)
+![WireGuard](https://img.shields.io/badge/WireGuard-official%20library-88171a?logo=wireguard&logoColor=white)
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue)](LICENSE)
-![Qt 6](https://img.shields.io/badge/Qt-6-41cd52?logo=qt&logoColor=white)
-![KDE Plasma 6](https://img.shields.io/badge/KDE_Plasma-6-1d99f3?logo=kde&logoColor=white)
-![WireGuard](https://img.shields.io/badge/WireGuard-kernel-88171a?logo=wireguard&logoColor=white)
 
-[Features](#features) · [Install](#install) · [Android](#android) · [Usage](#usage) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
-
-<img src="docs/screenshot.png" alt="Burrow showing an active tunnel" width="760">
+[Install](#install) · [Quick start](#quick-start) · [Features](#features) · [Privacy](#privacy) · [Build](#build-it-yourself) · [Testing](#how-its-tested)
 
 </div>
 
 ---
 
-Burrow is a native WireGuard client for Kubuntu and other KDE Plasma desktops. It works
-like the official WireGuard apps for Windows and macOS: you keep a list of tunnels, each one
-is a plain WireGuard configuration, and one click brings it up or down. When a tunnel's peer
-allows `0.0.0.0/0` or `::/0`, **all of your traffic is routed through it** for as long as it
-is connected, DNS included.
-
-It is built with Qt 6 and Kirigami, so it follows your Plasma theme, accent colour, fonts
-and dark mode. There are no password prompts and no background daemon of its own, and
-`wireguard-tools` is not needed.
-
-## Features
-
-- **Paste and go.** *Add Empty Tunnel* opens a text block with a freshly generated private
-  key, exactly like the official apps. Paste your provider's config or fill in the
-  `[Peer]` yourself. Errors and warnings show live, with line numbers.
-- **Import and export** `.conf` files, or simply drop them onto the window.
-- **Full-tunnel routing.** Peers with `AllowedIPs = 0.0.0.0/0, ::/0` carry all of your
-  traffic. The VPN server itself is still reached over your normal connection, and DNS
-  lookups go through the tunnel too, so they can't leak.
-- **One tunnel at a time.** Activating a tunnel switches off the one that was running.
-- **Live status:** connection time, data received and sent with current rates, and when
-  data last arrived. You get a warning if the peer never answers.
-- **System tray.** Connect and disconnect from the tray menu, and see at a glance
-  whether you're connected. Closing or minimizing the window keeps Burrow in the tray only,
-  without a taskbar entry.
-- **Starts with your session** (optional) and can reconnect your last tunnel at login.
-- **Android too.** The same tunnels on your phone, with the signed `Burrow-<version>.apk`
-  from each release. See [Burrow for Android](android/README.md).
-- **Private by default.** Configs are stored with `0600` permissions in a `0700` folder
-  and written atomically, so a crash never leaves half a key on disk.
-
-<div align="center">
-<img src="docs/editor.png" alt="Adding a tunnel as a text block" width="640">
-</div>
+Burrow is a small, native WireGuard client for Android, and the companion to
+[Burrow for KDE Plasma](https://github.com/narl3yyy-svg/Burrow#readme). Your tunnels are plain WireGuard configs: paste
+or import one, switch it on, and your traffic goes through it. It runs on the **official
+WireGuard library** (wireguard-go inside Android's VPN service). There are no accounts,
+trackers or ads, and no servers of its own.
 
 ## Install
 
-Burrow needs **Kubuntu 25.04 or newer**, or any distribution with **Plasma 6**, Qt 6 and
-NetworkManager. Clone the repository first:
+1. Download **`Burrow-<version>.apk`** from the
+   [latest release](https://github.com/narl3yyy-svg/Burrow/releases/latest).
+2. Open it on your phone. The first time, Android asks you to allow installs from your
+   browser or file manager.
+3. Updates install over the previous version and keep your tunnels.
+
+Requires **Android 8.0 (API 26) or newer**. One APK works on every phone, tablet and
+Chromebook (arm64, armv7, x86, x86_64).
+
+<details>
+<summary><b>Check the download (optional)</b></summary>
+
+Each APK is signed with Burrow's release key. Its certificate's SHA-256 is:
+
+```
+B6:AC:DE:FF:A1:17:01:9B:1C:49:DC:7C:39:CD:8F:DE:46:30:CD:E5:24:ED:A1:AA:B1:F8:A9:92:5F:B8:45:9E
+```
 
 ```bash
-git clone https://github.com/narl3yyy-svg/Burrow.git
-cd Burrow
+apksigner verify --print-certs Burrow-<version>.apk
 ```
 
-### Run it without installing
+The APK is also listed in the release's signed `SHA256SUMS`. Check that file with
+[`tools/verify-release.sh`](tools/verify-release.sh).
+
+</details>
+
+## Quick start
+
+| | |
+|:--|:--|
+| **Add a tunnel** | Tap **+ → Add empty tunnel** for a new key pair, or **+ → Import from file…** for your provider's `.conf`. |
+| **Connect** | Flip the switch. The first time, Android asks once whether Burrow may set up a VPN. |
+| **See how it's doing** | Tap the tunnel to see connected time, data in and out with live rates, and the latest handshake. |
+| **Share your key** | Tap the public key to copy it, then give it to your server's admin. |
+| **Stay connected** | **⋮ → Reconnect after restart**, or Android's **Settings → Network → VPN → Burrow → Always-on VPN**. |
+
+## Features
+
+- **Live config checks.** Errors and warnings show as you type, with line numbers. The
+  rules are the same as in the desktop editor.
+- **One tunnel at a time.** Turning one on turns the other off, so routes never overlap.
+- **Full tunnel or split.** `AllowedIPs = 0.0.0.0/0, ::/0` sends everything through the
+  tunnel, DNS included. Narrower ranges send only those networks.
+- **Per-app routing.** With `IncludedApplications` or `ExcludedApplications`, only some apps
+  use the tunnel, or every app except some (comma-separated package names).
+- **Always-on ready.** Works with Android's *Always-on VPN* and *Block connections without
+  VPN*, and can reconnect by itself after a reboot or an update.
+- **Light on the battery.** Statistics are only read while a tunnel's details are on
+  screen. Nothing polls in the background, and the tunnel itself runs in Android's VPN
+  service.
+- **Material You.** Follows your wallpaper colours and dark mode, and has a themed icon.
+
+<details>
+<summary><b>Supported config options</b></summary>
+
+| Section | Options |
+|:--|:--|
+| `[Interface]` | `PrivateKey`, `Address`, `DNS` (servers and search domains), `ListenPort`, `MTU`, `IncludedApplications`, `ExcludedApplications` |
+| `[Peer]` | `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive` |
+| Accepted, ignored | `PreUp`, `PostUp`, `PreDown`, `PostDown`, `SaveConfig`, `Table`, `FwMark` (a warning says so) |
+
+Tunnel names are 1–15 letters, digits or `_ = + . -`, the same rule as the official apps.
+
+</details>
+
+## Privacy
+
+- Configs and keys stay in the app's private storage. Other apps can't read them, and they
+  are **never** included in Android backups or device transfers.
+- Burrow asks for only three permissions: **network access** (for the tunnel), **network
+  state**, and **run at startup** (only used if you turn on *Reconnect after restart*).
+- Burrow has no analytics, no crash reporting and no network traffic of its own. The only
+  traffic is your tunnel.
+
+## Build it yourself
+
+You need JDK 17 and the Android SDK (platform 34). Then:
 
 ```bash
-./run.sh
+cd android
+./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
-This checks that the required packages are present (and offers to install any that are
-missing), runs the self-tests and starts Burrow. Nothing is copied anywhere.
-
-| Option | What it does |
-|---|---|
-| `./run.sh --no-test` | start immediately, skipping the self-tests |
-| `./run.sh --test` | only run the self-tests |
-| `./run.sh --minimized` | start hidden in the system tray |
-
-### Install it for your user
+The APK is written to `app/build/outputs/apk/debug/`. For a signed release build:
 
 ```bash
-./install.sh
+BURROW_KEYSTORE=/path/to/burrow-release.jks BURROW_KEYSTORE_PASSWORD=… ./gradlew assembleRelease
 ```
 
-The installer copies Burrow to `~/.local/share/burrow`, adds it to the application
-launcher, puts a `burrow` command in `~/.local/bin` and **starts Burrow in the system tray
-every time you log in**. No root access is needed for Burrow itself.
+The app's version always matches the desktop app's (`burrow/__init__.py`).
 
-| Option | What it does |
-|---|---|
-| `./install.sh --no-autostart` | install or update without starting at login |
-| `./install.sh --uninstall` | remove Burrow and keep your tunnels |
-| `./install.sh --purge` | remove Burrow and every saved tunnel (asks first) |
+<details>
+<summary><b>Project layout</b> (in <code>android/</code>)</summary>
 
-Run `./install.sh` again after a `git pull` to update.
+| Path | What it does |
+|:--|:--|
+| `android/app/src/main/…/ConfigCheck.kt` | Parses and checks `.conf` text, with the desktop app's rules and messages |
+| `android/app/src/main/…/TunnelStore.kt` | Configs as files in private storage, written atomically |
+| `android/app/src/main/…/TunnelManager.kt` | Brings tunnels up and down, in order, on one background thread |
+| `android/app/src/main/…/BootReceiver.kt` | Reconnects after a restart or an update, if enabled |
+| `android/app/src/main/…/ui/BurrowUi.kt` | Tunnel list, details with live stats, and the editor (Jetpack Compose) |
+| `android/ci/` | The WireGuard test server and the emulator test script for CI |
 
-### Checking a release download
+</details>
 
-Each [GitHub release](https://github.com/narl3yyy-svg/Burrow/releases) has a `SHA256SUMS`
-file signed with Burrow's release key (`SHA256SUMS.minisig`). Put the files you downloaded
-and both of those in one folder, then from a copy of this repository run:
+## How it's tested
 
-```bash
-tools/verify-release.sh ~/Downloads/burrow-release
-```
+Every change is built and tested by
+[`.github/workflows/android.yml`](.github/workflows/android.yml). Every release APK is
+built and tested the same way before it's published.
 
-It checks the signature with `minisign` if it's installed, otherwise with OpenSSL 3, then
-checks each file against `SHA256SUMS`. With minisign alone:
-
-```bash
-minisign -Vm SHA256SUMS -P RWRhOMD0EYkFiUolG6Q/nBIYK7zm9h3aNEReWok4acV1fBTFu+LPDyyn
-sha256sum -c --ignore-missing SHA256SUMS
-```
-
-The public key is also in [`burrow-release.pub`](burrow-release.pub). See
-[docs/RELEASE_SIGNING.md](docs/RELEASE_SIGNING.md) for how releases are signed.
-
-### Dependencies
-
-All of them come from the Kubuntu archive, and the scripts install any that are missing:
-
-```
-python3-pyqt6 python3-cryptography network-manager
-qml6-module-org-kde-kirigami qml6-module-org-kde-kirigamiaddons-formcard
-qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts
-qml6-module-qtquick-dialogs qml6-module-qtcore
-```
-
-
-## Android
-
-Burrow is on your phone too. Download the signed **`Burrow-<version>.apk`** from the
-[latest release](https://github.com/narl3yyy-svg/Burrow/releases/latest) and open it to
-install it (Android 8.0 or newer). It uses the same tunnels, the same config checks and
-the official WireGuard library, and works with Android's *Always-on VPN*.
-
-**→ [Burrow for Android](android/README.md):** features, privacy, verifying the APK,
-building it yourself, and how it's tested.
-
-## Usage
-
-1. Click **Add Tunnel → Add Empty Tunnel…** (<kbd>Ctrl</kbd>+<kbd>N</kbd>), or
-   **Import from File…** (<kbd>Ctrl</kbd>+<kbd>O</kbd>).
-2. Give the tunnel a name. As in WireGuard, the name is also the network interface name:
-   up to 15 letters, digits and `_ = + . -`.
-3. Paste or type the configuration and press **Save** (<kbd>Ctrl</kbd>+<kbd>S</kbd>):
-
-   ```ini
-   [Interface]
-   PrivateKey = <generated for you>
-   Address = 10.8.0.2/32
-   DNS = 10.8.0.1
-
-   [Peer]
-   PublicKey = <your server's public key>
-   AllowedIPs = 0.0.0.0/0, ::/0
-   Endpoint = vpn.example.com:51820
-   PersistentKeepalive = 25
-   ```
-
-   Give the **public key** shown above the text block to your server.
-4. Click **Activate**. You can also double-click the tunnel, press <kbd>Enter</kbd>, or
-   use the tray menu.
-
-Editing an active tunnel applies the changes straight away by reconnecting it. Quitting
-Burrow leaves the current tunnel connected, the same as the official apps. Deactivate it
-first if you want it closed.
-
-## How it works
-
-Burrow hands the tunnel to the **WireGuard support built into NetworkManager** and the
-Linux kernel, which Plasma already uses for every other network connection.
-
-- **Activate** writes a clean copy of the config to a private temporary file, imports it
-  as a NetworkManager profile named `Burrow: <name>`, sets it not to autoconnect and to
-  belong to your user only, and brings it up.
-- **Deactivate** deletes that profile. Burrow's own `.conf` files are always the single
-  source of truth, so nothing goes stale.
-- **Routing:** when a peer allows `0.0.0.0/0` or `::/0`, NetworkManager installs policy
-  routes, just as `wg-quick` does. All traffic goes through the tunnel except the
-  encrypted WireGuard packets to the endpoint.
-- **DNS:** for full tunnels Burrow gives the tunnel's DNS servers priority and the `~.`
-  routing domain, so `systemd-resolved` sends every lookup through the tunnel.
-- **No root:** on a desktop session, NetworkManager lets your user manage connections
-  through polkit, so you never get a password prompt.
-
-The tunnel also shows up in Plasma's network applet. Disconnecting it there works too.
-
-| What | Where |
-|---|---|
-| Tunnels | `~/.config/burrow/tunnels/<name>.conf` |
-| Settings | `~/.config/burrow/settings.json` |
-| Installed program | `~/.local/share/burrow` |
-| Login item | `~/.config/autostart/io.github.narl3yyy_svg.Burrow.desktop` |
-
-### Supported options
-
-`[Interface]`: `PrivateKey`, `Address`, `DNS` (servers and search domains),
-`ListenPort`, `MTU`, `FwMark`.
-`[Peer]`: `PublicKey`, `PresharedKey`, `AllowedIPs`, `Endpoint`, `PersistentKeepalive`.
-
-`wg-quick` hooks (`PreUp`, `PostUp`, `PreDown`, `PostDown`), `Table` and `SaveConfig` are
-accepted so that existing files import cleanly. Burrow lists them as notes and does not
-run them.
-
-## Troubleshooting
-
-**"No reply from the peer yet."** The tunnel is up locally but nothing has come back from
-the server. Check the endpoint address and port, that the server has your public key,
-and that UDP traffic to that port isn't blocked.
-
-**I have internet but my IP didn't change.** The peer's `AllowedIPs` doesn't include
-`0.0.0.0/0`. The tunnel details show *Routing: Only the peers' Allowed IPs…* in that case.
-
-**Nothing happens when I activate.** Look at the error banner at the top of the window, or
-run `journalctl -u NetworkManager -n 50` to see NetworkManager's side.
-
-**The tray icon is missing.** Burrow needs a system tray (Plasma always has one). Without a
-tray, closing the window quits Burrow instead of hiding it.
-
-## Development
-
-```bash
-./run.sh --test                       # self-tests (no network changes)
-python3 -m burrow                     # run from the source tree
-```
-
-```
-burrow/
-  app.py          start-up, system tray, single-instance guard
-  controller.py   QML bridge; NetworkManager work runs on one worker thread
-  config.py       WireGuard .conf parser and validator
-  keys.py         Curve25519 key generation (RFC 7748)
-  minimize.py     minimize to the tray (KWin script hook on Wayland)
-  nm.py           NetworkManager backend (nmcli)
-  store.py        tunnel files on disk
-  qml/            Kirigami interface
-  kwin/           KWin script loaded while Burrow runs
-tests/            unit tests for every module
-scripts/release_sign.py   signs a release's SHA256SUMS (minisign format)
-tools/verify-release.sh   checks a downloaded release against Burrow's key
-```
+- **Unit tests:** the config checker, with the same cases as the desktop app.
+- **Real tunnels on an emulator:** the CI runner is a real WireGuard server, and its test
+  server only answers requests that come through the tunnel. The tests cover:
+  - split and full tunnels (DNS and the internet through the VPN)
+  - switching between tunnels
+  - editing and renaming a connected tunnel
+  - a broken config
+  - 60 on/off cycles that must not leak threads, file descriptors or memory
+- **Soak test:** a tunnel stays up for a long time (60+ minutes on demand) and is probed
+  every 5 seconds. Meanwhile the app goes to the background and comes back, the tunnel is
+  switched off and on, and the phone goes into Doze. At least 99 % of probes must succeed,
+  traffic must come back by itself after Doze, and memory, threads and file descriptors
+  must stay flat.
+- **UI smoke test:** add a tunnel, see a config error, delete it.
 
 ## License
 
-[GPL-3.0-or-later](LICENSE). WireGuard is a registered trademark of Jason A. Donenfeld.
-Burrow is an independent project and is not affiliated with or endorsed by the WireGuard
-project.
+GPL-3.0-or-later, like the rest of Burrow. WireGuard is a registered trademark of
+Jason A. Donenfeld.
