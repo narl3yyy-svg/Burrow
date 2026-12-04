@@ -3,10 +3,8 @@ plugins {
     id("org.jetbrains.kotlin.android")
 }
 
-// One version for the desktop and Android apps: burrow/__init__.py.
-val burrowVersion: String = Regex("__version__ = \"([^\"]+)\"")
-    .find(rootProject.file("../burrow/__init__.py").readText())
-    ?.groupValues?.get(1) ?: error("No __version__ in burrow/__init__.py")
+// The version is burrowVersion in gradle.properties: the same as the desktop app's.
+val burrowVersion: String = providers.gradleProperty("burrowVersion").get()
 val burrowVersionCode: Int = burrowVersion.split(".").map { it.toInt() }
     .let { (major, minor, patch) -> major * 10000 + minor * 100 + patch }
 

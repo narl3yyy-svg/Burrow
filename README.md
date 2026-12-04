@@ -1,6 +1,6 @@
 <div align="center">
 
-<img src="data/burrow.svg" alt="Burrow" width="112" height="112">
+<img src="assets/burrow.svg" alt="Burrow" width="112" height="112">
 
 # Burrow for Android
 
@@ -49,7 +49,7 @@ apksigner verify --print-certs Burrow-<version>.apk
 ```
 
 The APK is also listed in the release's signed `SHA256SUMS`. Check that file with
-[`tools/verify-release.sh`](tools/verify-release.sh).
+[`tools/verify-release.sh`](https://github.com/narl3yyy-svg/Burrow/blob/main/tools/verify-release.sh).
 
 </details>
 
@@ -106,7 +106,6 @@ Tunnel names are 1–15 letters, digits or `_ = + . -`, the same rule as the off
 You need JDK 17 and the Android SDK (platform 34). Then:
 
 ```bash
-cd android
 ./gradlew testDebugUnitTest lintDebug assembleDebug
 ```
 
@@ -116,25 +115,25 @@ The APK is written to `app/build/outputs/apk/debug/`. For a signed release build
 BURROW_KEYSTORE=/path/to/burrow-release.jks BURROW_KEYSTORE_PASSWORD=… ./gradlew assembleRelease
 ```
 
-The app's version always matches the desktop app's (`burrow/__init__.py`).
+The version is `burrowVersion` in `gradle.properties`, always the same as the desktop app's.
 
 <details>
-<summary><b>Project layout</b> (in <code>android/</code>)</summary>
+<summary><b>Project layout</b></summary>
 
 | Path | What it does |
 |:--|:--|
-| `android/app/src/main/…/ConfigCheck.kt` | Parses and checks `.conf` text, with the desktop app's rules and messages |
-| `android/app/src/main/…/TunnelStore.kt` | Configs as files in private storage, written atomically |
-| `android/app/src/main/…/TunnelManager.kt` | Brings tunnels up and down, in order, on one background thread |
-| `android/app/src/main/…/BootReceiver.kt` | Reconnects after a restart or an update, if enabled |
-| `android/app/src/main/…/ui/BurrowUi.kt` | Tunnel list, details with live stats, and the editor (Jetpack Compose) |
-| `android/ci/` | The WireGuard test server and the emulator test script for CI |
+| `app/src/main/…/ConfigCheck.kt` | Parses and checks `.conf` text, with the desktop app's rules and messages |
+| `app/src/main/…/TunnelStore.kt` | Configs as files in private storage, written atomically |
+| `app/src/main/…/TunnelManager.kt` | Brings tunnels up and down, in order, on one background thread |
+| `app/src/main/…/BootReceiver.kt` | Reconnects after a restart or an update, if enabled |
+| `app/src/main/…/ui/BurrowUi.kt` | Tunnel list, details with live stats, and the editor (Jetpack Compose) |
+| `ci/` | The WireGuard test server and the emulator test script for CI |
 
 </details>
 
 ## How it's tested
 
-Every change is built and tested by
+Every change on this branch is built and tested by
 [`.github/workflows/android.yml`](.github/workflows/android.yml). Every release APK is
 built and tested the same way before it's published.
 

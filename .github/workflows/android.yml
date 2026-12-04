@@ -7,17 +7,14 @@ name: Android
 # tunnel switched off and on, and Doze) while memory, threads and file
 # descriptors must stay flat.
 #
-# With the release key secrets it also builds the signed release APK, which
-# release.yml attaches to a release:
+# With the release key secrets it also builds the signed release APK. A
+# release (release.yml on main) calls this workflow on this branch and
+# attaches that APK. Secrets:
 #   BURROW_KEYSTORE_BASE64    the release .jks file, base64-encoded
 #   BURROW_KEYSTORE_PASSWORD  its password (store and key)
 on:
   push:
-    branches: [main, android]
-    paths:
-      - "android/**"
-      - "burrow/__init__.py"
-      - ".github/workflows/android.yml"
+    branches: [android]
   workflow_dispatch:
     inputs:
       soak_minutes:
@@ -26,7 +23,11 @@ on:
   workflow_call:
     inputs:
       ref:
-        description: "Tag or commit to build"
+        description: "Branch, tag or commit of the Android app to build"
+        type: string
+        default: "android"
+      expect_version:
+        description: "Fail unless the app has this version (a release's version)"
         type: string
         default: ""
       soak_minutes:
@@ -43,9 +44,6 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
       signed: ${{ steps.key.outputs.ok }}
-    defaults:
-      run:
-        working-directory: android
     steps:
       - uses: actions/checkout@v4
         with:
@@ -61,7 +59,12 @@ jobs:
       - name: Version
         id: version
         run: |
-          v=$(python3 -c 'import re; print(re.search(r"__version__ = \"([^\"]+)\"", open("../burrow/__init__.py").read()).group(1))')
+          v=$(sed -n 's/^burrowVersion=//p' gradle.properties)
+          [ -n "$v" ] || { echo "::error::No burrowVersion in gradle.properties"; exit 1; }
+          if [ -n "${{ inputs.expect_version }}" ] && [ "$v" != "${{ inputs.expect_version }}" ]; then
+            echo "::error::The Android app is $v but the release is ${{ inputs.expect_version }}: set burrowVersion in gradle.properties"
+            exit 1
+          fi
           echo "version=$v" >> "$GITHUB_OUTPUT"
 
       - name: Unit tests, lint and the debug build
@@ -90,11 +93,11 @@ jobs:
         run: |
           set -euo pipefail
           ./gradlew --no-daemon assembleRelease
-          mkdir -p ../dist/release
-          cp "app/build/outputs/apk/release/Burrow-$VERSION-release.apk" "../dist/release/Burrow-$VERSION.apk"
+          mkdir -p dist/release
+          cp "app/build/outputs/apk/release/Burrow-$VERSION-release.apk" "dist/release/Burrow-$VERSION.apk"
           SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
-          "$SIGNER" verify --print-certs "../dist/release/Burrow-$VERSION.apk"
-          (cd ../dist/release && sha256sum "Burrow-$VERSION.apk" > "Burrow-$VERSION.apk.sha256" && cat *.sha256)
+          "$SIGNER" verify --print-certs "dist/release/Burrow-$VERSION.apk"
+          (cd dist/release && sha256sum "Burrow-$VERSION.apk" > "Burrow-$VERSION.apk.sha256" && cat *.sha256)
 
       - name: Remove the key
         if: always()
@@ -102,10 +105,10 @@ jobs:
 
       - name: Collect the APKs
         run: |
-          mkdir -p ../dist/debug ../dist/androidTest
-          cp app/build/outputs/apk/debug/*.apk ../dist/debug/
-          cp app/build/outputs/apk/androidTest/debug/*.apk ../dist/androidTest/
-          ls -lR ../dist
+          mkdir -p dist/debug dist/androidTest
+          cp app/build/outputs/apk/debug/*.apk dist/debug/
+          cp app/build/outputs/apk/androidTest/debug/*.apk dist/androidTest/
+          ls -lR dist
 
       - uses: actions/upload-artifact@v4
         with:
@@ -128,8 +131,8 @@ jobs:
         with:
           name: android-build-reports
           path: |
-            android/app/build/reports
-            android/app/build/test-results
+            app/build/reports
+            app/build/test-results
           retention-days: 7
 
   emulator:
@@ -163,7 +166,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: WireGuard peer for the tests
-        run: bash android/ci/peer-up.sh
+        run: bash ci/peer-up.sh
 
       - name: Tests on the emulator (soak ${{ env.SOAK_MINUTES }} min)
         uses: reactivecircus/android-emulator-runner@v2
@@ -175,7 +178,7 @@ jobs:
           disable-animations: true
           emulator-boot-timeout: 900
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
-          script: bash android/ci/emulator-tests.sh
+          script: bash ci/emulator-tests.sh
 
       - name: Peer statistics
         if: always()

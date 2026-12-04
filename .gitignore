@@ -1,15 +1,12 @@
-__pycache__/
-*.py[cod]
-.venv/
-*.conf
-!data/*.conf
+# Gradle and Android Studio
+.gradle/
+build/
+app/build/
+local.properties
 .idea/
-.vscode/
+*.iml
+.kotlin/
 
-# Android build output
-android/.gradle/
-android/build/
-android/app/build/
-android/local.properties
+# Signing keys never go into the repository
 *.jks
 *.keystore
