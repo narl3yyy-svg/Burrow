@@ -2,6 +2,8 @@ name: Release
 
 # Push a version tag (git tag v1.0.0 && git push origin v1.0.0) and this runs
 # the tests and publishes a GitHub release with the source as .tar.gz and .zip,
+# the signed Android APK (built from the android branch and tested on an
+# emulator by that branch's android.yml),
 # SHA256SUMS and its signature, and that version's release notes.
 # The tag must match burrow/__init__.py's version, and RELEASE_NOTES.md needs
 # a "## v<version> " section.
@@ -77,8 +79,20 @@ jobs:
           pip install -q PyQt6 cryptography
           QT_QPA_PLATFORM=offscreen python3 -m unittest discover -s tests -v
 
+  # The Android app from the android branch: built, tested on an emulator
+  # against a real WireGuard peer (with a soak test) and signed with the
+  # release key. Its version must be this release's.
+  android:
+    needs: check
+    uses: narl3yyy-svg/Burrow/.github/workflows/android.yml@android
+    with:
+      ref: android
+      expect_version: ${{ needs.check.outputs.version }}
+      soak_minutes: "20"
+    secrets: inherit
+
   publish:
-    needs: [check, tests]
+    needs: [check, tests, android]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -97,6 +111,16 @@ jobs:
           git archive --format=tar.gz --prefix="Burrow-$VERSION/" -o "dist/Burrow-$VERSION.tar.gz" "$TAG"
           git archive --format=zip --prefix="Burrow-$VERSION/" -o "dist/Burrow-$VERSION.zip" "$TAG"
           (cd dist && for f in *; do sha256sum "$f" > "$f.sha256"; done)
+
+      # Fails when there is no signed APK (the release key secrets are missing).
+      - uses: actions/download-artifact@v4
+        with:
+          name: Burrow-${{ env.VERSION }}-apk
+          path: dist
+
+      - name: List the files
+        run: |
+          (cd dist && sha256sum -c *.sha256)
           ls -l dist
 
       # SHA256SUMS lists every file of the release; with the MINISIGN_SECRET_KEY
@@ -128,8 +152,10 @@ jobs:
             echo "| What | File |"
             echo "|:--|:--|"
             echo "| Source (Kubuntu / KDE Plasma 6) | \`Burrow-$VERSION.tar.gz\` or \`Burrow-$VERSION.zip\` |"
+            echo "| Android 8.0 or newer | \`Burrow-$VERSION.apk\` |"
             echo
-            echo "Unpack it and run \`./install.sh\` (or \`./run.sh\` to try it without installing)."
+            echo "Desktop: unpack the source and run \`./install.sh\` (or \`./run.sh\` to try it without installing)."
+            echo "Android: open the APK on your phone to install it (allow installing from your browser or file manager)."
             echo "Each file has a \`.sha256\` checksum next to it."
             if [ -f dist/SHA256SUMS.minisig ]; then
               echo "\`SHA256SUMS\` lists them all and is signed (\`SHA256SUMS.minisig\`): check a download with"

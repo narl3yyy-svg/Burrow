@@ -11,7 +11,7 @@
 ![KDE Plasma 6](https://img.shields.io/badge/KDE_Plasma-6-1d99f3?logo=kde&logoColor=white)
 ![WireGuard](https://img.shields.io/badge/WireGuard-kernel-88171a?logo=wireguard&logoColor=white)
 
-[Features](#features) · [Install](#install) · [Usage](#usage) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
+[Features](#features) · [Install](#install) · [Android](#android) · [Usage](#usage) · [How it works](#how-it-works) · [Troubleshooting](#troubleshooting)
 
 <img src="docs/screenshot.png" alt="Burrow showing an active tunnel" width="760">
 
@@ -45,6 +45,8 @@ and dark mode. There are no password prompts and no background daemon of its own
   whether you're connected. Closing or minimizing the window keeps Burrow in the tray only,
   without a taskbar entry.
 - **Starts with your session** (optional) and can reconnect your last tunnel at login.
+- **Android too.** The same tunnels on your phone, with the signed `Burrow-<version>.apk`
+  from each release. See [Burrow for Android](https://github.com/narl3yyy-svg/Burrow/tree/android#readme).
 - **Private by default.** Configs are stored with `0600` permissions in a `0700` folder
   and written atomically, so a crash never leaves half a key on disk.
 
@@ -126,6 +128,18 @@ qml6-module-org-kde-kirigami qml6-module-org-kde-kirigamiaddons-formcard
 qml6-module-org-kde-desktop qml6-module-qtquick-controls qml6-module-qtquick-layouts
 qml6-module-qtquick-dialogs qml6-module-qtcore
 ```
+
+
+## Android
+
+Burrow is on your phone too. Download the signed **`Burrow-<version>.apk`** from the
+[latest release](https://github.com/narl3yyy-svg/Burrow/releases/latest) and open it to
+install it (Android 8.0 or newer). It uses the same tunnels, the same config checks and
+the official WireGuard library, and works with Android's *Always-on VPN*.
+
+**→ [Burrow for Android](https://github.com/narl3yyy-svg/Burrow/tree/android#readme)** (the
+[`android`](https://github.com/narl3yyy-svg/Burrow/tree/android) branch): features, privacy,
+verifying the APK, building it yourself, and how it's tested.
 
 ## Usage
 
