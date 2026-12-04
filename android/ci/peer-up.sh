@@ -18,9 +18,12 @@ wg pubkey < "$keys/server.key" > "$keys/server.pub"
 wg genkey > "$keys/client.key"
 wg pubkey < "$keys/client.key" > "$keys/client.pub"
 
+# wg itself may only read files in /etc/wireguard (AppArmor on the runner).
+sudo install -d -m 700 /etc/wireguard
+printf '[Interface]\nPrivateKey = %s\nListenPort = 51820\n\n[Peer]\nPublicKey = %s\nAllowedIPs = 10.99.0.2/32\n' \
+  "$(cat "$keys/server.key")" "$(cat "$keys/client.pub")" | sudo tee /etc/wireguard/burrow-ci.conf >/dev/null
 sudo ip link add wg0 type wireguard
-sudo wg set wg0 listen-port 51820 private-key "$keys/server.key" \
-  peer "$(cat "$keys/client.pub")" allowed-ips 10.99.0.2/32
+sudo wg setconf wg0 /etc/wireguard/burrow-ci.conf
 sudo ip address add 10.99.0.1/24 dev wg0
 sudo ip link set wg0 up
 

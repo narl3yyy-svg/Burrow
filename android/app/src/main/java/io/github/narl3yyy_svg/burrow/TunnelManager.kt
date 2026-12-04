@@ -98,17 +98,17 @@ class TunnelManager(context: Context, val store: TunnelStore, val prefs: Prefs) 
     fun refresh(): Job = scope.launch { publish() }
 
     /** Turn [name] on (switching off any other tunnel) or off. */
-    fun setUp(name: String, up: Boolean): Job = scope.launch { apply(name, up) }
+    fun setUp(name: String, up: Boolean): Job = scope.launch { applyState(name, up) }
 
     /** Bring back the tunnel that was on, e.g. after a reboot or for always-on VPN. */
     fun restore(fallbackToFirst: Boolean): Job = scope.launch {
         val name = prefs.lastActive?.takeIf { store.exists(it) }
             ?: (if (fallbackToFirst) store.names().firstOrNull() else null)
             ?: return@launch
-        if (name !in running()) apply(name, true)
+        if (name !in running()) applyState(name, true)
     }
 
-    private fun apply(name: String, up: Boolean): Boolean {
+    private fun applyState(name: String, up: Boolean): Boolean {
         val wasUp = running()
         transitions[name] = if (up) Status.CONNECTING else Status.DISCONNECTING
         if (up) wasUp.filter { it != name }.forEach { transitions[it] = Status.DISCONNECTING }
@@ -164,7 +164,7 @@ class TunnelManager(context: Context, val store: TunnelStore, val prefs: Prefs) 
             return@withContext describe(name, e)
         }
         publish()
-        if (wasUp && !apply(name, true)) return@withContext "Saved, but $name could not reconnect."
+        if (wasUp && !applyState(name, true)) return@withContext "Saved, but $name could not reconnect."
         null
     }
 

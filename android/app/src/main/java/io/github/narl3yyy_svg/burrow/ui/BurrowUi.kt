@@ -99,7 +99,7 @@ fun BurrowUi(openTunnel: String?) {
     val context = LocalContext.current
     val dark = isSystemInDarkTheme()
     val colors = when {
-        android.os.Build.VERSION.SDK_INT >= 31 -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+        android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S -> if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
         dark -> darkColorScheme(primary = Blue)
         else -> lightColorScheme(primary = Blue)
     }
@@ -474,7 +474,7 @@ private fun Editor(vm: MainViewModel, s: Screen.Edit) {
                 label = { Text("Name") },
                 singleLine = true,
                 isError = !nameOk,
-                supportingText = if (nameOk) null else ({ Text("1–15 letters, digits or _ = + . -") }),
+                supportingText = { Text("1–15 letters, digits or _ = + . -") },
                 keyboardOptions = KeyboardOptions(autoCorrect = false, keyboardType = KeyboardType.Ascii),
                 modifier = Modifier.fillMaxWidth().testTag("nameField"),
             )
