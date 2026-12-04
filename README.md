@@ -46,7 +46,7 @@ and dark mode. There are no password prompts and no background daemon of its own
   without a taskbar entry.
 - **Starts with your session** (optional) and can reconnect your last tunnel at login.
 - **Android too.** The same tunnels on your phone, with the signed `Burrow-<version>.apk`
-  from each release. See [Android](#android).
+  from each release. See [Burrow for Android](android/README.md).
 - **Private by default.** Configs are stored with `0600` permissions in a `0700` folder
   and written atomically, so a crash never leaves half a key on disk.
 
@@ -132,34 +132,13 @@ qml6-module-qtquick-dialogs qml6-module-qtcore
 
 ## Android
 
-Each [release](https://github.com/narl3yyy-svg/Burrow/releases) has a signed
-`Burrow-<version>.apk` for **Android 8.0 or newer**. Open it on your phone to install it
-(Android asks once to allow installs from your browser or file manager). Updates install
-over the previous version.
+Burrow is on your phone too. Download the signed **`Burrow-<version>.apk`** from the
+[latest release](https://github.com/narl3yyy-svg/Burrow/releases/latest) and open it to
+install it (Android 8.0 or newer). It uses the same tunnels, the same config checks and
+the official WireGuard library, and works with Android's *Always-on VPN*.
 
-- **+ → Add empty tunnel** opens the same text editor as the desktop, with a new private
-  key, live errors and warnings. **+ → Import from file…** reads a `.conf` file.
-- The switch next to a tunnel connects it; Android asks once for permission to set up a VPN.
-  Turning on another tunnel turns off the one that was on.
-- Tap a tunnel for its status (connected time, data received and sent, latest handshake),
-  its public key (tap to copy), and to edit, export or delete it.
-- **⋮ → Reconnect after restart** brings the tunnel that was on back after the phone
-  restarts. For a tunnel that is always on, use Android's *Settings → Network → VPN →
-  Burrow → Always-on VPN* (and *Block connections without VPN* if you want).
-- Configs are stored in the app's private storage and are never backed up.
-- Android-only `[Interface]` options: `IncludedApplications` or `ExcludedApplications`
-  (comma-separated package names) send only those apps, or every app except those,
-  through the tunnel.
-
-The APK is signed with Burrow's Android release key; its certificate's SHA-256 is
-
-```
-B6:AC:DE:FF:A1:17:01:9B:1C:49:DC:7C:39:CD:8F:DE:46:30:CD:E5:24:ED:A1:AA:B1:F8:A9:92:5F:B8:45:9E
-```
-
-(`apksigner verify --print-certs Burrow-<version>.apk` shows it). The APK is also listed in
-the signed `SHA256SUMS`. Building it yourself and how it is tested:
-[docs/ANDROID.md](docs/ANDROID.md).
+**→ [Burrow for Android](android/README.md):** features, privacy, verifying the APK,
+building it yourself, and how it's tested.
 
 ## Usage
 

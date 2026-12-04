@@ -12,7 +12,7 @@ Burrow for Android.
   reconnect after a restart, and works with Android's *Always-on VPN*.
 - Every APK is tested on an Android emulator against a real WireGuard server: traffic
   through the tunnel, full-tunnel routing and DNS, switching tunnels, editing and renaming
-  a connected tunnel, 40 on/off cycles, and a long soak test (with Doze) in which memory,
+  a connected tunnel, 60 on/off cycles, and a long soak test (with Doze) in which memory,
   threads and file descriptors must stay flat.
 - Desktop: the window is only created when it is first shown, statistics are only
   polled while it is visible, and freed memory is returned to the system after the
