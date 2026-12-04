@@ -107,6 +107,13 @@ fun sample(): Sample {
     return Sample((Debug.getPss()).toInt(), threads, fds)
 }
 
+/** This process's threads by name ("binder" x 15, ...), to see what grew. */
+fun threadNames(): Map<String, Int> =
+    (File("/proc/self/task").listFiles() ?: emptyArray())
+        .mapNotNull { runCatching { File(it, "comm").readText().trim() }.getOrNull() }
+        .groupingBy { it.replace(Regex("[\\d:_-]+$"), "").ifEmpty { "?" } }
+        .eachCount().toSortedMap()
+
 fun log(msg: String) {
     Log.i("BurrowTest", msg)
     println("BurrowTest: $msg")

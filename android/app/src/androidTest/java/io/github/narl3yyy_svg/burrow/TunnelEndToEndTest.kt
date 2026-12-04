@@ -102,21 +102,29 @@ class TunnelEndToEndTest {
     @Test
     fun manyOnOffCyclesLeakNothing() {
         save("e2e-cycle", CiPeer.config(fullTunnel = false))
-        // Warm up, then compare.
-        repeat(3) { turn("e2e-cycle", true); turn("e2e-cycle", false) }
-        System.gc(); Runtime.getRuntime().gc(); Thread.sleep(1000)
-        val start = sample()
-        repeat(40) { i ->
+        fun cycles(n: Int, from: Int) = repeat(n) { k ->
+            val i = from + k
             turn("e2e-cycle", true)
             if (i % 5 == 0) waitFor("traffic in cycle $i") { httpGet("${CiPeer.SERVER}/ok") == "burrow-ok" }
             turn("e2e-cycle", false)
         }
-        System.gc(); Runtime.getRuntime().gc(); Thread.sleep(2000)
-        val end = sample()
-        log("cycles: start=$start end=$end")
-        assertTrue("threads grew: $start -> $end", end.threads - start.threads <= 6)
-        assertTrue("file descriptors grew: $start -> $end", end.fds - start.fds <= 8)
-        assertTrue("memory grew ${(end.pssKb - start.pssKb) / 1024} MiB: $start -> $end", end.pssKb - start.pssKb < 24 * 1024)
+        fun settled(): Sample {
+            System.gc(); Runtime.getRuntime().gc(); Thread.sleep(2000)
+            return sample()
+        }
+        // Thread pools (binder, the Go runtime, coroutines) grow to a ceiling
+        // while warming up; a leak keeps growing. Compare the second half.
+        cycles(20, 0)
+        val start = settled()
+        log("cycles: after warm-up $start threads=${threadNames()}")
+        cycles(20, 20)
+        val mid = settled()
+        cycles(20, 40)
+        val end = settled()
+        log("cycles: mid=$mid end=$end threads=${threadNames()}")
+        assertTrue("threads keep growing: $start -> $mid -> $end ${threadNames()}", end.threads - mid.threads <= 3 && end.threads - start.threads <= 8)
+        assertTrue("file descriptors grew: $start -> $mid -> $end", end.fds - start.fds <= 8)
+        assertTrue("memory grew ${(end.pssKb - start.pssKb) / 1024} MiB: $start -> $end", end.pssKb - start.pssKb < 16 * 1024)
     }
 
     @Test
