@@ -1,0 +1,189 @@
+name: Android
+
+# Builds the Android app, runs its unit tests and lint, then tests it on an
+# emulator against a real WireGuard peer running on the CI runner: real
+# tunnels through Android's VpnService, many on/off cycles, and a soak test
+# that keeps a tunnel up for a long time (with the app shown and hidden, the
+# tunnel switched off and on, and Doze) while memory, threads and file
+# descriptors must stay flat.
+#
+# With the release key secrets it also builds the signed release APK, which
+# release.yml attaches to a release:
+#   BURROW_KEYSTORE_BASE64    the release .jks file, base64-encoded
+#   BURROW_KEYSTORE_PASSWORD  its password (store and key)
+on:
+  push:
+    branches: [main, android]
+    paths:
+      - "android/**"
+      - "burrow/__init__.py"
+      - ".github/workflows/android.yml"
+  workflow_dispatch:
+    inputs:
+      soak_minutes:
+        description: "How long the soak test keeps a tunnel up (minutes)"
+        default: "60"
+  workflow_call:
+    inputs:
+      ref:
+        description: "Tag or commit to build"
+        type: string
+        default: ""
+      soak_minutes:
+        type: string
+        default: "20"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      signed: ${{ steps.key.outputs.ok }}
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Version
+        id: version
+        run: |
+          v=$(python3 -c 'import re; print(re.search(r"__version__ = \"([^\"]+)\"", open("../burrow/__init__.py").read()).group(1))')
+          echo "version=$v" >> "$GITHUB_OUTPUT"
+
+      - name: Unit tests, lint and the debug build
+        run: ./gradlew --no-daemon --stacktrace testDebugUnitTest lintDebug assembleDebug assembleDebugAndroidTest
+
+      - name: Release key
+        id: key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.BURROW_KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.BURROW_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::warning::No release APK: add the BURROW_KEYSTORE_BASE64 and BURROW_KEYSTORE_PASSWORD secrets."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/burrow-release.jks"
+          echo "ok=true" >> "$GITHUB_OUTPUT"
+
+      - name: Signed release APK
+        if: steps.key.outputs.ok == 'true'
+        env:
+          BURROW_KEYSTORE: ${{ runner.temp }}/burrow-release.jks
+          BURROW_KEYSTORE_PASSWORD: ${{ secrets.BURROW_KEYSTORE_PASSWORD }}
+          VERSION: ${{ steps.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          ./gradlew --no-daemon assembleRelease
+          mkdir -p ../dist/release
+          cp "app/build/outputs/apk/release/Burrow-$VERSION-release.apk" "../dist/release/Burrow-$VERSION.apk"
+          SIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$SIGNER" verify --print-certs "../dist/release/Burrow-$VERSION.apk"
+          (cd ../dist/release && sha256sum "Burrow-$VERSION.apk" > "Burrow-$VERSION.apk.sha256" && cat *.sha256)
+
+      - name: Remove the key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/burrow-release.jks"
+
+      - name: Collect the APKs
+        run: |
+          mkdir -p ../dist/debug ../dist/androidTest
+          cp app/build/outputs/apk/debug/*.apk ../dist/debug/
+          cp app/build/outputs/apk/androidTest/debug/*.apk ../dist/androidTest/
+          ls -lR ../dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android-test-apks
+          path: |
+            dist/debug
+            dist/androidTest
+          retention-days: 7
+
+      - uses: actions/upload-artifact@v4
+        if: steps.key.outputs.ok == 'true'
+        with:
+          name: Burrow-${{ steps.version.outputs.version }}-apk
+          path: dist/release
+          if-no-files-found: error
+          retention-days: 30
+
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: android-build-reports
+          path: |
+            android/app/build/reports
+            android/app/build/test-results
+          retention-days: 7
+
+  emulator:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 170
+    env:
+      SOAK_MINUTES: ${{ inputs.soak_minutes || '15' }}
+      APK_DIR: ${{ github.workspace }}/apks
+      LOGS: ${{ github.workspace }}/emulator-logs
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.ref }}
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: android-test-apks
+          path: apks
+
+      - uses: actions/download-artifact@v4
+        if: needs.build.outputs.signed == 'true'
+        with:
+          name: Burrow-${{ needs.build.outputs.version }}-apk
+          path: apks/release
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: WireGuard peer for the tests
+        run: bash android/ci/peer-up.sh
+
+      - name: Tests on the emulator (soak ${{ env.SOAK_MINUTES }} min)
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          ram-size: 3072M
+          disable-animations: true
+          emulator-boot-timeout: 900
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none
+          script: bash android/ci/emulator-tests.sh
+
+      - name: Peer statistics
+        if: always()
+        run: sudo wg show wg0 || true
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: emulator-logs
+          path: emulator-logs
+          retention-days: 14

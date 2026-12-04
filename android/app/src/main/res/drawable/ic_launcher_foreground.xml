@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The tunnel from data/burrow.svg, scaled into the adaptive icon's safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <group
+        android:scaleX="0.642857"
+        android:scaleY="0.642857"
+        android:translateX="12.857143"
+        android:translateY="12.857143">
+        <path
+            android:pathData="M22,92 H106"
+            android:strokeWidth="4"
+            android:strokeColor="#59FFFFFF"
+            android:strokeLineCap="round" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M32,92 V66 A32,32 0 0 1 96,66 V92 Z" />
+        <path android:pathData="M44,92 V68 A20,20 0 0 1 84,68 V92 Z">
+            <aapt:attr name="android:fillColor">
+                <gradient
+                    android:type="linear"
+                    android:startX="0" android:startY="48"
+                    android:endX="0" android:endY="92">
+                    <item android:offset="0" android:color="#FF0B1F3F" />
+                    <item android:offset="1" android:color="#FF132F5C" />
+                </gradient>
+            </aapt:attr>
+        </path>
+        <path
+            android:fillColor="#FF5BE3A1"
+            android:pathData="M58,76 A6,6 0 1 0 70,76 A6,6 0 1 0 58,76 Z" />
+    </group>
+</vector>
